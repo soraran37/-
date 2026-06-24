@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マルチポイ活管理マスター（PWA版）</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ポイ活管理">
+    
+    <style>
+        :root {
+            --primary-color: #ffca28;
+            --text-color: #333;
+            --bg-color: #f0f2f5;
+            --earn-color: #2e7d32;
+            --exchange-color: #c62828;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #f57c00;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+
+        /* アプリ追加エリア */
+        .app-management {
+            display: grid;
+            grid-template-columns: 1.8fr 1.2fr auto;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .app-management input {
+            padding: 8px;
+            font-size: 13px;
+        }
+
+        /* アプリ切り替えタブ */
+        .tabs {
+            display: flex;
+            gap: 5px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .tab {
+            padding: 8px 15px;
+            background: #e0e0e0;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            white-space: nowrap;
+            border: none;
+        }
+
+        .tab.active {
+            background: #f57c00;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* メイン表示エリア */
+        .total-box {
+            background: linear-gradient(135deg, #fff3e0, #ffe082);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .total-points {
+            color: #e65100;
+            font-size: 32px;
+            display: block;
+            margin: 5px 0;
+            cursor: pointer;
+            border-bottom: 2px dashed transparent;
+            transition: all 0.2s;
+        }
+        .total-points.clickable:hover {
+            background-color: rgba(255,255,255,0.4);
+            border-bottom: 2px dashed #e65100;
+            border-radius: 5px;
+        }
+
+        /* 保持ポイント用インライン編集フォーム */
+        .total-edit-form {
+            margin: 5px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        .total-edit-form input {
+            font-size: 20px;
+            padding: 5px;
+            width: 150px;
+            text-align: center;
+        }
+
+        .total-jpy {
+            color: #5d4037;
+            font-size: 18px;
+            display: block;
+            font-weight: normal;
+            border-top: 1px dashed rgba(0,0,0,0.1);
+            padding-top: 5px;
+        }
+
+        .rate-info {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+            font-weight: normal;
+        }
+
+        .delete-app-btn {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: #c62828;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* 入力エリア */
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input, button {
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        input[type="number"] { flex: 2; }
+        
+        .btn-action {
+            flex: 1;
+            border: none;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-earn { background-color: var(--earn-color); }
+        .btn-earn:hover { background-color: #1b5e20; }
+        .btn-exchange { background-color: var(--exchange-color); }
+        .btn-exchange:hover { background-color: #b71c1c; }
+
+        button.btn-main {
+            background-color: var(--primary-color);
+            border: none;
+            color: #5d4037;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button.btn-main:hover { background-color: #ffd54f; }
+
+        /* 履歴開閉用のヘッダー部分 */
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            padding: 5px 0;
+        }
+        .history-header h3 {
+            margin: 0;
+        }
+        .toggle-arrow {
+            font-size: 14px;
+            color: #666;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+        .history-section.collapsed .toggle-arrow {
+            transform: rotate(-90deg);
+        }
+        .history-section.collapsed .history-content {
+            display: none;
+        }
+
+        /* 履歴フィルタータブ */
+        .history-filter {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        .filter-tab {
+            flex: 1;
+            padding: 6px;
+            font-size: 12px;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .filter-tab.active {
+            background: #555;
+            color: white;
+            border-color: #555;
+        }
+
+        /* 履歴一覧 */
+        .history-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            min-height: 50px;
+        }
+
+        .history-item .date { font-size: 14px; color: #555; font-weight: bold; }
+        .history-item .app-tag { font-size: 11px; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; color: #4a5568; margin-left: 5px; }
+        
+        .point-display {
+            font-weight: bold;
+            color: var(--earn-color);
+            font-size: 16px;
+            padding: 2px 4px;
+            background-color: #f1f8e9;
+            border-radius: 3px;
+        }
+        
+        .point-display.minus { 
+            color: var(--exchange-color); 
+            background-color: #ffebee;
+        }
+
+        .jpy-sub { font-size: 12px; color: #666; display: block; text-align: right; margin-top: 2px;}
+
+        .action-link-group {
+            display: flex;
+            gap: 8px;
+            margin-left: 15px;
+        }
+        .action-btn {
+            background: none;
+            border: none;
+            color: #777;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0;
+        }
+        .action-btn:hover { text-decoration: underline; }
+        .edit-btn:hover { color: #2b6cb0; }
+        .delete-btn:hover { color: #c62828; }
+
+        .inline-edit-form {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .inline-edit-form input {
+            width: 80px;
+            padding: 4px 6px;
+            font-size: 14px;
+        }
+        .btn-inline-save {
+            background-color: #2b6cb0;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            font-size: 12px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .btn-inline-cancel {
+            background-color: #e2e8f0;
+            color: #4a5568;
+            border: 1px solid #cbd5e0;
+            padding: 4px 8px;
+            font-size: 12px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .backup-zone {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 2px dashed #ccc;
+            display: flex;
+            gap: 10px;
+        }
+        .btn-backup {
+            flex: 1;
+            padding: 10px;
+            font-size: 13px;
+            background-color: #607d8b;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-backup:hover { background-color: #455a64; }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            width: 85%;
+            max-width: 320px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            transform: scale(0.9);
+            transition: transform 0.2s ease;
+        }
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+        .modal-text {
+            font-size: 15px;
+            margin-bottom: 20px;
+            white-space: pre-wrap;
+            line-height: 1.5;
+            color: #333;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        .modal-btn {
+            padding: 10px 20px;
+            font-size: 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            flex: 1;
+        }
+        .modal-btn-confirm {
+            background-color: #f57c00;
+            color: white;
+        }
+        .modal-btn-confirm.danger {
+            background-color: var(--exchange-color);
+        }
+        .modal-btn-cancel {
+            background-color: #e2e8f0;
+            color: #4a5568;
+            border: 1px solid #cbd5e0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🪙 マルチポイ活管理</h1>
+
+    <div class="app-management">
+        <input type="text" id="newAppName" placeholder="アプリ名（例: トリマ）">
+        <input type="number" id="newAppRateBase" placeholder="何Pで1円？">
+        <button class="btn-main" onclick="addApp()">追加</button>
+    </div>
+
+    <div class="tabs" id="appTabs"></div>
+
+    <div class="total-box">
+        <span id="currentAppName">アプリを選択してください</span>
+        
+        <div id="totalPointsArea">
+            <span class="total-points clickable" id="totalPoints" onclick="enterTotalEditMode()">0 P</span>
+        </div>
+
+        <span class="total-jpy" id="totalJpy">（¥0 相当）</span>
+        <div class="rate-info" id="rateInfo">現在の設定: 1ポイント = 1円</div>
+        <button class="delete-app-btn" id="deleteAppBtn" onclick="triggerDeleteApp()">アプリ削除</button>
+    </div>
+
+    <div id="inputFormContainer">
+        <div class="form-group">
+            <input type="number" id="pointInput" placeholder="ポイント数を入力">
+            <button class="btn-action btn-earn" onclick="addLog('earn')">獲得(+)</button>
+            <button class="btn-action btn-exchange" onclick="addLog('exchange')">交換(-)</button>
+        </div>
+    </div>
+
+    <div class="history-section" id="historySection">
+        <div class="history-header" onclick="toggleHistoryArea()">
+            <h3>履歴一覧</h3>
+            <span class="toggle-arrow" id="toggleArrow">▼</span>
+        </div>
+        
+        <div class="history-content">
+            <div class="history-filter">
+                <button class="filter-tab active" id="filter-all" onclick="setFilter('all')">すべて</button>
+                <button class="filter-tab" id="filter-earn" onclick="setFilter('earn')">獲得履歴</button>
+                <button class="filter-tab" id="filter-exchange" onclick="setFilter('exchange')">交換履歴</button>
+            </div>
+            
+            <ul class="history-list" id="historyList"></ul>
+        </div>
+    </div>
+
+    <div class="backup-zone">
+        <button class="btn-backup" onclick="exportData()">データを保存(保存)</button>
+        <button class="btn-backup" onclick="document.getElementById('importFile').click()">データを読込(復元)</button>
+        <input type="file" id="importFile" accept=".txt" style="display: none;" onchange="importData(event)">
+    </div>
+</div>
+
+<div class="modal-overlay" id="customModal">
+    <div class="modal-content">
+        <div class="modal-text" id="modalText">ここに確認メッセージが入ります</div>
+        <div class="modal-buttons">
+            <button class="modal-btn modal-btn-cancel" onclick="closeModal()">キャンセル</button>
+            <button class="modal-btn modal-btn-confirm" id="modalConfirmBtn">OK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // PWA用のサービスワーカー登録スクリプト
+    // ==========================================
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('PWA ServiceWorker registered', reg))
+            .catch(err => console.log('ServiceWorker registration failed', err));
+        });
+    }
+
+    let appData = JSON.parse(localStorage.getItem('multiPoiDataEditable')) || {
+        apps: { 
+            "共通ポイント": { rateBase: 1, logs: [] } 
+        },
+        currentApp: "共通ポイント"
+    };
+
+    let currentFilter = 'all';
+    let editingLogId = null; 
+    let isEditingTotalPoints = false; 
+    let currentCalculatedTotal = 0;   
+    let modalActionCallback = null;
+
+    updateUI();
+
+    function toggleHistoryArea() {
+        const section = document.getElementById('historySection');
+        section.classList.toggle('collapsed');
+    }
+
+    function openModal(text, onConfirm, isDanger = false) {
+        document.getElementById('modalText').textContent = text;
+        const confirmBtn = document.getElementById('modalConfirmBtn');
+        if (isDanger) confirmBtn.classList.add('danger');
+        else confirmBtn.classList.remove('danger');
+        modalActionCallback = onConfirm;
+        document.getElementById('customModal').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('customModal').classList.remove('active');
+        modalActionCallback = null;
+    }
+
+    document.getElementById('modalConfirmBtn').onclick = function() {
+        if (modalActionCallback) modalActionCallback();
+        closeModal();
+    };
+
+    function exportData() {
+        const dataStr = JSON.stringify(appData, null, 2);
+        const blob = new Blob([dataStr], { type: "text/plain" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "poi_data_backup.txt";
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        openModal("データを上書きして復元しますか？\n（現在のデータは消去されます）", function() {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && imported.apps) {
+                        appData = imported;
+                        saveData();
+                        updateUI();
+                        alert("データを正常に復元しました！");
+                    } else {
+                        alert("ファイル形式が正しくありません。");
+                    }
+                } catch (err) {
+                    alert("ファイルの読み込みに失敗しました。");
+                }
+            };
+            reader.readAsText(file);
+        }, true);
+        event.target.value = '';
+    }
+
+    function addApp() {
+        const nameInput = document.getElementById('newAppName');
+        const rateBaseInput = document.getElementById('newAppRateBase');
+        const appName = nameInput.value.trim();
+        let rateBase = parseInt(rateBaseInput.value);
+
+        if (!appName || appName === "共通ポイント" || isNaN(rateBase) || rateBase <= 0 || appData.apps[appName]) {
+            alert('アプリ名やレートが正しくないか、既に存在します。');
+            return;
+        }
+
+        appData.apps[appName] = { rateBase: rateBase, logs: [] };
+        appData.currentApp = appName;
+        nameInput.value = ''; rateBaseInput.value = '';
+        saveData(); updateUI();
+    }
+
+    function triggerDeleteApp() {
+        const current = appData.currentApp;
+        if (current === "共通ポイント") return;
+        openModal(`「${current}」のデータと履歴をすべて削除しますか？`, function() {
+            delete appData.apps[current];
+            appData.currentApp = "共通ポイント";
+            saveData(); updateUI();
+        }, true);
+    }
+
+    function switchApp(appName) {
+        appData.currentApp = appName;
+        editingLogId = null; isEditingTotalPoints = false;
+        saveData(); updateUI();
+    }
+
+    function addLog(type) {
+        if (appData.currentApp === "共通ポイント") return;
+        const pointInput = document.getElementById('pointInput');
+        let points = parseInt(pointInput.value);
+        if (isNaN(points) || points <= 0) { alert('1以上の数値を入力してください！'); return; }
+        points = type === 'exchange' ? -Math.abs(points) : Math.abs(points);
+        const now = new Date();
+        const dateString = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        appData.apps[appData.currentApp].logs.unshift({ id: Date.now(), points: points, date: dateString, type: type });
+        pointInput.value = ''; saveData(); updateUI();
+    }
+
+    function setFilter(filterType) {
+        currentFilter = filterType;
+        document.querySelectorAll('.filter-tab').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`filter-${filterType}`).classList.add('active'); updateUI();
+    }
+
+    // 保持ポイント数直接編集
+    function enterTotalEditMode() {
+        if (appData.currentApp === "共通ポイント") return;
+        isEditingTotalPoints = true; updateUI();
+    }
+
+    function saveTotalPointsEdit() {
+        const inputElement = document.getElementById('totalPointsInput');
+        const targetTotal = parseInt(inputElement.value);
+        if (isNaN(targetTotal) || targetTotal < 0) { alert("0以上の数値を入力してください。"); return; }
+
+        openModal(`現在の保持ポイント数を ${targetTotal.toLocaleString()} P に変更しますか？\n（差額は自動調整履歴として追加されます）`, function() {
+            const diff = targetTotal - currentCalculatedTotal;
+            if (diff !== 0) {
+                const now = new Date();
+                const dateString = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                appData.apps[appData.currentApp].logs.unshift({ id: Date.now(), points: diff, date: dateString, type: diff > 0 ? 'earn' : 'exchange' });
+            }
+            isEditingTotalPoints = false; saveData(); updateUI();
+        });
+    }
+
+    function cancelTotalPointsEdit() { isEditingTotalPoints = false; updateUI(); }
+    function enterEditMode(id) { editingLogId = id; updateUI(); }
+
+    function saveInlineEdit(id, appOrigin) {
+        const inputElement = document.getElementById(`inline-edit-input-${id}`);
+        const newPoints = parseInt(inputElement.value);
+        if (isNaN(newPoints)) { alert("有効な数値を入力してください。"); return; }
+
+        openModal("この内容で変更を保存しますか？", function() {
+            const targetApp = appOrigin || appData.currentApp;
+            const targetLog = appData.apps[targetApp].logs.find(log => log.id === id);
+            if (targetLog) {
+                targetLog.points = newPoints;
+                targetLog.type = newPoints >= 0 ? 'earn' : 'exchange';
+                editingLogId = null; saveData(); updateUI();
+            }
+        });
+    }
+
+    document.getElementById('modalConfirmBtn').onclick = function() {
+        if (modalActionCallback) modalActionCallback();
+        closeModal();
+    };
+
+    function cancelInlineEdit() { editingLogId = null; updateUI(); }
+
+    function deleteLog(id, appOrigin) {
+        openModal("本当にこの履歴を削除しますか？", function() {
+            if(editingLogId === id) editingLogId = null;
+            const targetApp = appOrigin || appData.currentApp;
+            appData.apps[targetApp].logs = appData.apps[targetApp].logs.filter(log => log.id !== id);
+            saveData(); updateUI();
+        }, true);
+    }
+
+    function saveData() { localStorage.setItem('multiPoiDataEditable', JSON.stringify(appData)); }
+
+    function updateUI() {
+        const tabsContainer = document.getElementById('appTabs');
+        const currentAppNameDisplay = document.getElementById('currentAppName');
+        const totalPointsArea = document.getElementById('totalPointsArea');
+        const totalJpyDisplay = document.getElementById('totalJpy');
+        const rateInfoDisplay = document.getElementById('rateInfo');
+        const historyList = document.getElementById('historyList');
+        const deleteAppBtn = document.getElementById('deleteAppBtn');
+        const inputFormContainer = document.getElementById('inputFormContainer');
+
+        tabsContainer.innerHTML = '';
+        Object.keys(appData.apps).forEach(appName => {
+            const button = document.createElement('button');
+            button.className = `tab ${appName === appData.currentApp ? 'active' : ''}`;
+            button.textContent = appName;
+            button.onclick = () => switchApp(appName);
+            tabsContainer.appendChild(button);
+        });
+
+        const currentAppName = appData.currentApp;
+        historyList.innerHTML = '';
+
+        if (currentAppName === "共通ポイント") {
+            deleteAppBtn.style.display = 'none'; inputFormContainer.style.display = 'none'; 
+            rateInfoDisplay.textContent = "すべてのアプリの合計額（円）を表示中";
+            let totalAllJpy = 0; let allLogs = [];
+
+            Object.keys(appData.apps).forEach(appName => {
+                if (appName === "共通ポイント") return;
+                const appObj = appData.apps[appName];
+                const rateBase = appObj.rateBase || 1;
+                (appObj.logs || []).forEach(log => {
+                    const logJpy = Math.round((log.points / rateBase) * 100) / 100;
+                    totalAllJpy += (log.points / rateBase);
+                    allLogs.push({ ...log, appOrigin: appName, logJpy: logJpy, rateBase: rateBase });
+                });
+            });
+
+            allLogs.sort((a, b) => b.id - a.id);
+            totalPointsArea.innerHTML = `<span class="total-points">合計：¥${Math.round(totalAllJpy).toLocaleString()}</span>`;
+            totalJpyDisplay.textContent = `（全アプリの合計円換算）`;
+
+            allLogs.forEach(log => {
+                const logType = log.type || (log.points >= 0 ? 'earn' : 'exchange');
+                if (currentFilter === 'earn' && logType !== 'earn') return;
+                if (currentFilter === 'exchange' && logType !== 'exchange') return;
+                const li = document.createElement('li'); li.className = 'history-item';
+                const jpySign = log.logJpy >= 0 ? `+¥${log.logJpy}` : `¥${log.logJpy}`;
+
+                if (log.id === editingLogId) {
+                    li.innerHTML = `<div><span class="date">${log.date}</span><span class="app-tag">${log.appOrigin}</span></div>
+                        <div class="inline-edit-form"><input type="number" id="inline-edit-input-${log.id}" value="${log.points}">
+                        <button class="btn-inline-save" onclick="saveInlineEdit(${log.id}, '${log.appOrigin}')">保存</button><button class="btn-inline-cancel" onclick="cancelInlineEdit()">×</button></div>`;
+                } else {
+                    li.innerHTML = `<div><span class="date">${log.date}</span><span class="app-tag">${log.appOrigin}</span></div>
+                        <div style="display: flex; align-items: center; text-align: right;"><div><span class="${log.points < 0 ? 'point-display minus' : 'point-display'}">${jpySign}</span><span class="jpy-sub">${log.points >= 0 ? '+' : ''}${log.points} P</span></div>
+                        <div class="action-link-group"><button class="action-btn edit-btn" onclick="enterEditMode(${log.id})">編集</button><button class="action-btn delete-btn" onclick="deleteLog(${log.id}, '${log.appOrigin}')">削除</button></div></div>`;
+                }
+                historyList.appendChild(li);
+            });
+        } else {
+            deleteAppBtn.style.display = 'block'; inputFormContainer.style.display = 'block';
+            const currentAppObj = appData.apps[currentAppName];
+            const currentRateBase = currentAppObj.rateBase || 1;
+            const currentLogs = currentAppObj.logs || [];
+            currentAppNameDisplay.textContent = currentAppName;
+            rateInfoDisplay.textContent = `現在の設定: ${currentRateBase} ポイント = 1 円`;
+
+            let totalPoints = 0;
+            currentLogs.forEach(log => {
+                totalPoints += log.points;
+                const logType = log.type || (log.points >= 0 ? 'earn' : 'exchange');
+                if (currentFilter === 'earn' && logType !== 'earn') return;
+                if (currentFilter === 'exchange' && logType !== 'exchange') return;
+                const logJpy = Math.round((log.points / currentRateBase) * 100) / 100;
+                const li = document.createElement('li'); li.className = 'history-item';
+                const jpySign = logJpy >= 0 ? `+¥${logJpy}` : `¥${logJpy}`;
+
+                if (log.id === editingLogId) {
+                    li.innerHTML = `<div><span class="date">${log.date}</span></div>
+                        <div class="inline-edit-form"><input type="number" id="inline-edit-input-${log.id}" value="${log.points}">
+                        <button class="btn-inline-save" onclick="saveInlineEdit(${log.id})">保存</button><button class="btn-inline-cancel" onclick="cancelInlineEdit()">×</button></div>`;
+                } else {
+                    li.innerHTML = `<div><span class="date">${log.date}</span></div>
+                        <div style="display: flex; align-items: center; text-align: right;"><div><span class="${log.points < 0 ? 'point-display minus' : 'point-display'}">${log.points >= 0 ? '+' : ''}${log.points} P</span><span class="jpy-sub">(${jpySign})</span></div>
+                        <div class="action-link-group"><button class="action-btn edit-btn" onclick="enterEditMode(${log.id})">編集</button><button class="action-btn delete-btn" onclick="deleteLog(${log.id})">削除</button></div></div>`;
+                }
+                historyList.appendChild(li);
+            });
+
+            currentCalculatedTotal = totalPoints;
+            if (isEditingTotalPoints) {
+                totalPointsArea.innerHTML = `<div class="total-edit-form"><input type="number" id="totalPointsInput" value="${totalPoints}"><button class="btn-inline-save" onclick="saveTotalPointsEdit()">保存</button><button class="btn-inline-cancel" onclick="cancelTotalPointsEdit()">×</button></div>`;
+            } else {
+                totalPointsArea.innerHTML = `<span class="total-points clickable" id="totalPoints" onclick="enterTotalEditMode()">${totalPoints.toLocaleString()} P</span>`;
+            }
+            totalJpyDisplay.textContent = `（¥${Math.round(totalPoints / currentRateBase).toLocaleString()} 相当）`;
+        }
+    }
+</script>
+
+</body>
+</html>
